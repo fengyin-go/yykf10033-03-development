@@ -57,6 +57,7 @@ npm run dev
 | 放款管理 | `disburse` | 放款单 | 关联合同、放款金额、收款账户 |
 | 还款记录 | `repayment` | 还款记录 | 关联合同、应还日期、应还金额 |
 | 催收管理 | `collection` | 催收单 | 关联合同、逾期金额、逾期天数 |
+| 承诺跟进 | `promise_follow` | 还款承诺 | 承诺金额、已冲抵金额、未兑现余额、可再次催办日期 |
 | 抵押物管理 | `collateral` | 抵押物 | 关联申请、抵押物类型、评估价值 |
 | 客户档案 | `customer_profile` | 客户 | 客户姓名、身份证号、联系电话 |
 | 授信额度 | `credit_line` | 额度单 | 关联客户、授信金额、已用额度 |
@@ -78,3 +79,18 @@ npm run dev
   `frontend/src/domain/<模块>.ts`，用于承载各模块的业务规则。
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
+
+## 还款承诺跟进
+
+催收登记联系结果后，口头还款承诺进入 `promise_follow`：页面入口`/promise_follow`，
+接口前缀`/api/promise_follow`。
+
+- 登记承诺：`POST /api/promise_follow/promises`，需要`collection_id`、金额、承诺还款日、经办人。
+- 到账回单：`POST /api/promise_follow/promises/{id}/receipts`，按回单号幂等，同一回单只冲抵一次；
+  冲抵金额不超过未兑现余额，余额不会为负数。
+- 延期/更正还款日期：`POST /api/promise_follow/promises/{id}/extend`，追加新版本并保留原承诺
+  金额、日期、经办人。
+- 接手核对：`POST /api/promise_follow/promises/{id}/takeover`，必须核对回单实际冲抵金额和剩余
+  余额一致后才转移办理归属；同一余额只有当前经办能催办。
+- 催收待办：`GET /api/promise_follow/todos?handler=<经办人>`，回写承诺金额、已冲抵金额、
+  未兑现余额和可再次催办日期；催收管理「确认回收」前会按回单流水复核。
